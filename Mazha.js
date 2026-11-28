@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: teal; icon-glyph: cloud-moon;
 // MAZHA 7 — Cloud Edition — Kerala themed live weather widget creator - Athul Peter
-
+const MAZHA_VERSION = "7.1.0";
 
 const BASE = "https://raw.githubusercontent.com/athul-peter/malayalam-weather-widget/main/";
 const SETTINGS = {
