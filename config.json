@@ -8,32 +8,14 @@
   "artworkRevision": "1",
   "design": {
     "color": "#FFFFFF",
-    "panelColor": "#061D32",
-    "panelOpacity": 0.62,
     "temperatureSize": 46,
-    "headingSize": 13,
-    "rainSize": 14,
-    "footerSize": 12,
-    "padding": 12,
-    "topGap": 5,
     "alignment": "left",
     "temperaturePosition": "top",
-    "showCity": true,
     "showRain": true,
     "showHighLow": true,
     "showFeelsLike": false,
     "greeting": "",
     "announcement": ""
-  },
-  "artwork": {
-    "sun": "Mazha_Sun.jpg",
-    "cloud": "Mazha_Cloud.jpg",
-    "rain": "Mazha_Rain.jpg",
-    "snow": "Mazha_Snow.jpg",
-    "moon": "Mazha_Moon_Night.png",
-    "cloudNight": "Mazha_Cloudy_Night.jpg",
-    "rainNight": "Mazha_Rainy_Night.jpg",
-    "snowNight": "Mazha_Snowy_Night.jpg"
   },
   "themes": {
     "christmas": {
