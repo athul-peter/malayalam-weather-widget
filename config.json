@@ -7,7 +7,7 @@
   "theme": "default",
   "artworkRevision": "1",
   "design": {
-    "color": "#FFFFFF",
+    "color": "#FF0000",
     "temperatureSize": 70,
     "alignment": "left",
     "temperaturePosition": "top",
