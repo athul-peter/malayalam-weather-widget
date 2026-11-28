@@ -1,0 +1,6 @@
+{
+  "version": "7.0.0",
+  "name": "MAZHA Cloud",
+  "releaseNotes": "Initial cloud release",
+  "scriptUrl": "https://raw.githubusercontent.com/athul-peter/malayalam-weather-widget/main/Mazha.js"
+}
