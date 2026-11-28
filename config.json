@@ -8,7 +8,7 @@
   "artworkRevision": "1",
   "design": {
     "color": "#FFFFFF",
-    "temperatureSize": 46,
+    "temperatureSize": 70,
     "alignment": "left",
     "temperaturePosition": "top",
     "showRain": true,
