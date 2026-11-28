@@ -1,9 +1,10 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: teal; icon-glyph: cloud-moon;
-// MAZHA 6 — Kerala themed live weather widget creator - Athul Peter
+// MAZHA 7 — Cloud Edition — Kerala themed live weather widget creator - Athul Peter
 
 
+const BASE = "https://raw.githubusercontent.com/athul-peter/malayalam-weather-widget/main/";
 const SETTINGS = {
   city: 'Swansea',
   latitude: 51.66133,
@@ -29,6 +30,15 @@ const iCloud = FileManager.iCloud();
 const onDevice = FileManager.local();
 const cacheDir = onDevice.joinPath(onDevice.documentsDirectory(), 'MazhaCache');
 if (!onDevice.fileExists(cacheDir)) onDevice.createDirectory(cacheDir, true);
+try {
+  const req = new Request(BASE + 'config.json');
+  req.timeoutInterval = 8;
+  const remote = await req.loadJSON();
+  if (typeof remote.city === 'string' && Number.isFinite(remote.latitude) && Math.abs(remote.latitude) <= 90 && Number.isFinite(remote.longitude) && Math.abs(remote.longitude) <= 180 && typeof remote.timezone === 'string') {
+    Object.assign(SETTINGS, {city: remote.city, latitude: remote.latitude, longitude: remote.longitude, timezone: remote.timezone});
+  }
+  if (Number.isFinite(remote.refreshMinutes)) SETTINGS.refreshMinutes = Math.max(15, remote.refreshMinutes);
+} catch (_) {}
 const family = config.runsInWidget ? config.widgetFamily : SETTINGS.preview;
 const small = family === 'small';
 const large = family === 'large';
@@ -75,6 +85,16 @@ async function artwork(key) {
     const cloudPath = iCloud.joinPath(iCloud.documentsDirectory(), filename);
     const localPath = onDevice.joinPath(onDevice.documentsDirectory(), filename);
     const cachePath = onDevice.joinPath(cacheDir, filename);
+    try {
+      const req = new Request(BASE + encodeURIComponent(filename));
+      req.timeoutInterval = 8;
+      const image = await req.loadImage();
+      if (image) {
+        try { onDevice.writeImage(cachePath, image); } catch (_) {}
+        return { image, filename };
+      }
+    } catch (_) {}
+    try { if (onDevice.fileExists(cachePath)) return { image: onDevice.readImage(cachePath), filename }; } catch (_) {}
     // Try the original working package's iCloud path first.
     try {
       if (iCloud.fileExists(cloudPath)) {
@@ -105,7 +125,7 @@ function rainChance(data) {
   return rounded(data.daily.precipitation_probability_max[0]);
 }
 async function getWeather() {
-  const weatherCache = onDevice.joinPath(cacheDir, 'weather.json');
+  const weatherCache = onDevice.joinPath(cacheDir, 'weather-' + SETTINGS.latitude + '-' + SETTINGS.longitude + '.json');
   try {
     const url = 'https://api.open-meteo.com/v1/forecast' +
       '?latitude=' + SETTINGS.latitude + '&longitude=' + SETTINGS.longitude +
