@@ -1,9 +1,10 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: teal; icon-glyph: cloud-moon;
-// MAZHA 7 — Cloud Edition — Kerala themed live weather widget creator - Athul Peter
-const MAZHA_VERSION = "7.2.0";
+// MAZHA 8 — Cloud Edition — Kerala themed live weather widget creator - Athul Peter
 
+
+const MAZHA_VERSION = "8.0.0";
 const BASE = "https://raw.githubusercontent.com/athul-peter/malayalam-weather-widget/main/";
 const SETTINGS = {
   city: 'Swansea',
@@ -30,26 +31,43 @@ const iCloud = FileManager.iCloud();
 const onDevice = FileManager.local();
 const cacheDir = onDevice.joinPath(onDevice.documentsDirectory(), 'MazhaCache');
 if (!onDevice.fileExists(cacheDir)) onDevice.createDirectory(cacheDir, true);
+const defaults = {theme:'default', greeting:'', announcement:'', artworkRevision:'1', color:'#FFFFFF', panelColor:'#061D32', panelOpacity:0.62, temperatureSize:46, headingSize:13, rainSize:14, footerSize:12, padding:12, topGap:5, alignment:'left', temperaturePosition:'top', showRain:true, showHighLow:true, showFeelsLike:false, showCity:true};
+const design = {...defaults};
+const configPath = onDevice.joinPath(cacheDir, 'design-v8.json');
+let remote = {};
 try {
-  const req = new Request(BASE + 'config.json');
+  const req = new Request(BASE + 'config.json?t=' + Date.now());
   req.timeoutInterval = 8;
-  const remote = await req.loadJSON();
-  if (typeof remote.city === 'string' && Number.isFinite(remote.latitude) && Math.abs(remote.latitude) <= 90 && Number.isFinite(remote.longitude) && Math.abs(remote.longitude) <= 180 && typeof remote.timezone === 'string') {
-    Object.assign(SETTINGS, {city: remote.city, latitude: remote.latitude, longitude: remote.longitude, timezone: remote.timezone});
-  }
-  if (Number.isFinite(remote.refreshMinutes)) SETTINGS.refreshMinutes = Math.max(15, remote.refreshMinutes);
-} catch (_) {}
+  remote = await req.loadJSON();
+  if (!remote || typeof remote !== 'object' || Array.isArray(remote)) throw new Error('Invalid config');
+  onDevice.writeString(configPath, JSON.stringify(remote));
+} catch (_) { try { remote = JSON.parse(onDevice.readString(configPath)); } catch (_) { remote = {}; } }
+if (!remote || typeof remote !== 'object') remote = {};
+if (typeof remote.city === 'string' && Number.isFinite(remote.latitude) && Math.abs(remote.latitude)<=90 && Number.isFinite(remote.longitude) && Math.abs(remote.longitude)<=180 && typeof remote.timezone==='string') Object.assign(SETTINGS,{city:remote.city.slice(0,40),latitude:remote.latitude,longitude:remote.longitude,timezone:remote.timezone});
+if (Number.isFinite(remote.refreshMinutes)) SETTINGS.refreshMinutes=Math.max(15,Math.min(180,remote.refreshMinutes));
+const themes = remote.themes || {};
+const theme = typeof remote.theme==='string' && Object.prototype.hasOwnProperty.call(themes,remote.theme) ? themes[remote.theme] : {};
+const options = {...remote.design,...theme?.design};
+for (const k of ['color','panelColor']) if (/^#[0-9a-f]{6}$/i.test(options[k])) design[k]=options[k];
+for (const [k,min,max] of [['temperatureSize',20,65],['headingSize',9,24],['rainSize',9,24],['footerSize',8,20],['padding',4,22],['topGap',0,25],['panelOpacity',0,1]]) if(Number.isFinite(options[k])) design[k]=Math.max(min,Math.min(max,options[k]));
+for(const k of ['showRain','showHighLow','showFeelsLike','showCity']) if(typeof options[k]==='boolean') design[k]=options[k];
+for(const k of ['greeting','announcement']) if(typeof options[k]==='string') design[k]=options[k].slice(0,100);
+if(['left','center','right'].includes(options.alignment)) design.alignment=options.alignment;
+if(['top','bottom'].includes(options.temperaturePosition)) design.temperaturePosition=options.temperaturePosition;
+if(typeof remote.artworkRevision==='string') design.artworkRevision=remote.artworkRevision.slice(0,40);
+const artOptions={...remote.artwork,...theme?.artwork};
+for(const k of Object.keys(ART)) if(typeof artOptions[k]==='string' && /^[A-Za-z0-9_-]+\.(jpg|jpeg|png)$/i.test(artOptions[k])) ART[k]=artOptions[k];
 const family = config.runsInWidget ? config.widgetFamily : SETTINGS.preview;
 const small = family === 'small';
 const large = family === 'large';
 const widget = new ListWidget();
-widget.setPadding(small ? 12 : 18, small ? 12 : 20, small ? 12 : 18, small ? 12 : 20);
+widget.setPadding(design.padding, design.padding, design.padding, design.padding);
 widget.backgroundColor = new Color('#0B2A47');
 
 function label(parent, value, size, options = {}) {
   const t = parent.addText(String(value));
   t.font = options.font || Font.boldSystemFont(size);
-  t.textColor = new Color(options.color || '#FFFFFF');
+  t.textColor = new Color(options.color || design.color);
   t.minimumScaleFactor = 0.55;
   t.lineLimit = options.lines || 1;
   t.shadowColor = new Color('#07182D', 0.88);
@@ -86,7 +104,7 @@ async function artwork(key) {
     const localPath = onDevice.joinPath(onDevice.documentsDirectory(), filename);
     const cachePath = onDevice.joinPath(cacheDir, filename);
     try {
-      const req = new Request(BASE + encodeURIComponent(filename));
+      const req = new Request(BASE + encodeURIComponent(filename) + "?rev=" + encodeURIComponent(design.artworkRevision));
       req.timeoutInterval = 8;
       const image = await req.loadImage();
       if (image) {
@@ -164,52 +182,32 @@ if (picture) {
   console.log('Mazha: artwork not found. Expected ' + ART[key] + ' in iCloud Drive/Scriptable.');
 }
 
-// All layout is native Scriptable stacks, avoiding the canvas text clipping issue.
-const heading = widget.addStack();
-heading.layoutHorizontally();
-heading.centerAlignContent();
-label(heading, '⌖ ' + SETTINGS.city, small ? 13 : 18, { font: Font.mediumSystemFont(small ? 13 : 18) });
-widget.addSpacer(small ? 5 : 10);
-if (data) {
-  const current = data.current;
-  const tempRow = widget.addStack();
-  tempRow.layoutHorizontally();
-  label(tempRow, rounded(current.temperature_2m) + '°', small ? 46 : large ? 84 : 72);
-  const chanceRow = widget.addStack();
-  chanceRow.layoutHorizontally();
-  label(chanceRow, '☂ ' + rainChance(data) + '%', small ? 14 : 21);
-} else {
-  label(widget, '—°', small ? 46 : 72);
-  label(widget, 'Weather unavailable', small ? 11 : 16);
+function row(parent, value, size) {
+  const r=parent.addStack(); r.layoutHorizontally();
+  if(design.alignment!=='left') r.addSpacer();
+  label(r,value,size);
+  if(design.alignment!=='right') r.addSpacer();
 }
-
-// Preserve the paintings' embedded Malayalam titles and scenic details.
+if(design.showCity) row(widget,'⌖ '+SETTINGS.city,design.headingSize);
+if(design.greeting) row(widget,design.greeting,design.headingSize);
+widget.addSpacer(design.topGap);
+function temperature() {
+  row(widget,data ? rounded(data.current.temperature_2m)+'°' : '—°',design.temperatureSize);
+  if(data && design.showRain) row(widget,'☂ '+rainChance(data)+'%',design.rainSize);
+  if(!data) row(widget,'Weather unavailable',11);
+}
+if(design.temperaturePosition==='top') temperature();
 widget.addSpacer();
-const panel = widget.addStack();
-panel.layoutVertically();
-panel.backgroundColor = new Color('#061D32', 0.62);
-panel.cornerRadius = 12;
-panel.setPadding(small ? 8 : 12, small ? 9 : 14, small ? 8 : 12, small ? 9 : 14);
-const infoRow = panel.addStack();
-infoRow.layoutHorizontally();
-infoRow.centerAlignContent();
-if (data) {
-  label(infoRow, 'H ' + rounded(data.daily.temperature_2m_max[0]) + '°', small ? 12 : 18);
-  infoRow.addSpacer(9);
-  label(infoRow, 'L ' + rounded(data.daily.temperature_2m_min[0]) + '°', small ? 12 : 18);
-} else {
-  label(infoRow, 'Check connection', small ? 11 : 16);
-}
-infoRow.addSpacer();
-label(infoRow, 'Mazha', small ? 12 : 18, { font: Font.italicSystemFont(small ? 12 : 18) });
-if (large && data) {
-  panel.addSpacer(5);
-  label(panel, 'Feels like ' + rounded(data.current.apparent_temperature) + '°  ·  Rain ' + rainChance(data) + '%', 14, { font: Font.mediumSystemFont(14) });
-}
-if (forecast.cached) {
-  panel.addSpacer(4);
-  label(panel, 'Saved forecast · offline', small ? 9 : 12, { font: Font.mediumSystemFont(small ? 9 : 12) });
-}
+if(design.temperaturePosition==='bottom') temperature();
+const panel=widget.addStack(); panel.layoutVertically();
+panel.backgroundColor=new Color(design.panelColor,design.panelOpacity); panel.cornerRadius=12;
+panel.setPadding(8,9,8,9);
+const info=panel.addStack(); info.layoutHorizontally();
+if(data && design.showHighLow) {label(info,'H '+rounded(data.daily.temperature_2m_max[0])+'°',design.footerSize);info.addSpacer(9);label(info,'L '+rounded(data.daily.temperature_2m_min[0])+'°',design.footerSize);}
+info.addSpacer();label(info,'Mazha',design.footerSize);
+if(data && design.showFeelsLike) row(panel,'Feels like '+rounded(data.current.apparent_temperature)+'°',design.footerSize);
+if(design.announcement) {const t=label(panel,design.announcement,design.footerSize,{lines:2});}
+if(forecast.cached) label(panel,'Saved forecast · offline',9);
 widget.refreshAfterDate = new Date(Date.now() + (forecast.cached ? 15 : SETTINGS.refreshMinutes) * 60000);
 Script.setWidget(widget);
 if (config.runsInApp) {
